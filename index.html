@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>字间 · 中文 PDF 阅读器</title>
+    <meta name="description" content="上传 PDF，点击任意文字查看拼音。" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand-lockup">
+          <div class="brand-mark"><span>字</span></div>
+          <div>
+            <p class="brand-name">字间</p>
+            <p class="brand-tagline">Chinese PDF reader</p>
+          </div>
+        </div>
+
+        <div class="sidebar-rule"></div>
+
+        <section class="sidebar-section">
+          <div class="section-label-row">
+            <span class="section-label">当前文档</span>
+            <span class="file-state" id="file-state">未打开</span>
+          </div>
+          <div class="document-card is-empty" id="document-card">
+            <div class="document-icon"><i data-lucide="file-text"></i></div>
+            <div class="document-copy">
+              <strong id="document-name">等待上传 PDF</strong>
+              <span id="document-meta">支持中文、英文混排</span>
+            </div>
+            <button class="icon-button subtle" id="clear-document" aria-label="关闭当前文档" title="关闭当前文档" hidden>
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+        </section>
+
+        <section class="sidebar-section sidebar-help">
+          <div class="help-icon"><i data-lucide="mouse-pointer-2"></i></div>
+          <div>
+            <p class="help-title">点字看拼音</p>
+            <p class="help-copy">打开 PDF 后，点击文档中的任意字，注音会出现在光标附近。</p>
+          </div>
+        </section>
+
+        <div class="sidebar-bottom">
+          <div class="privacy-note"><i data-lucide="shield-check"></i><span>文件仅在浏览器本地处理</span></div>
+          <span class="version">v1.0</span>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="topbar-title">
+            <span class="eyebrow">READ / PINYIN</span>
+            <h1 id="view-title">你的中文阅读桌面</h1>
+          </div>
+          <div class="topbar-actions">
+            <label class="upload-button primary-button" for="file-input">
+              <i data-lucide="upload"></i>
+              <span>打开 PDF</span>
+            </label>
+            <input id="file-input" type="file" accept="application/pdf,.pdf" hidden />
+            <button class="icon-button toolbar-button" id="theme-toggle" aria-label="切换阅读背景" title="切换阅读背景"><i data-lucide="sun-medium"></i></button>
+          </div>
+        </header>
+
+        <section class="empty-state" id="empty-state">
+          <div class="empty-intro">
+            <span class="eyebrow">A QUIET PLACE TO READ</span>
+            <h2>让每一个字<br /><em>都读得更明白。</em></h2>
+            <p>上传一份中文 PDF，点一下字，就能看到拼音。适合课文、绘本、资料和双语读物。</p>
+          </div>
+          <label class="dropzone" id="dropzone" for="file-input">
+            <div class="dropzone-orbit"><i data-lucide="file-up"></i></div>
+            <div class="dropzone-copy">
+              <strong>拖入 PDF 文件</strong>
+              <span>或点击这里从电脑选择</span>
+            </div>
+            <span class="dropzone-format">PDF · 本地读取 · 大小不限</span>
+          </label>
+          <div class="feature-row">
+            <div class="feature-item"><span class="feature-number">01</span><span>端侧解析<br /><b>不上传文件</b></span></div>
+            <div class="feature-item"><span class="feature-number">02</span><span>字符级文字层<br /><b>点哪里都能查</b></span></div>
+            <div class="feature-item"><span class="feature-number">03</span><span>声调拼音<br /><b>读音一目了然</b></span></div>
+          </div>
+        </section>
+
+        <section class="reader" id="reader" hidden>
+          <div class="reader-toolbar">
+            <div class="reader-toolbar-left">
+              <button class="toolbar-control" id="prev-page" aria-label="上一页" title="上一页"><i data-lucide="chevron-left"></i></button>
+              <div class="page-indicator"><input id="page-input" type="number" min="1" value="1" aria-label="当前页码" /><span>/</span><span id="page-count">0</span></div>
+              <button class="toolbar-control" id="next-page" aria-label="下一页" title="下一页"><i data-lucide="chevron-right"></i></button>
+              <span class="toolbar-divider"></span>
+              <button class="text-control" id="fit-width"><i data-lucide="move-horizontal"></i><span>适合宽度</span></button>
+            </div>
+            <div class="reader-toolbar-right">
+              <button class="toolbar-control" id="zoom-out" aria-label="缩小" title="缩小"><i data-lucide="minus"></i></button>
+              <span class="zoom-value" id="zoom-value">100%</span>
+              <button class="toolbar-control" id="zoom-in" aria-label="放大" title="放大"><i data-lucide="plus"></i></button>
+            </div>
+          </div>
+          <div class="reader-stage" id="reader-stage">
+            <div class="reader-status" id="reader-status">
+              <div class="reader-status-card">
+                <div class="status-spinner"></div>
+                <div class="status-copy">
+                  <div class="status-heading-row">
+                    <strong id="status-text">正在准备文档…</strong>
+                    <span class="status-percent" id="status-percent">0%</span>
+                  </div>
+                  <div class="status-progress-track" role="progressbar" aria-label="PDF 打开进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <span class="status-progress-fill" id="status-progress-fill"></span>
+                  </div>
+                  <span class="status-file" id="status-file">等待选择 PDF</span>
+                </div>
+              </div>
+            </div>
+            <div class="pages" id="pages"></div>
+            <div class="pinyin-popover" id="pinyin-popover" hidden>
+              <div class="popover-tip"></div>
+              <div class="popover-label">拼音提醒</div>
+              <div class="popover-body">
+                <span class="popover-char" id="popover-char">字</span>
+                <span class="popover-pinyin" id="popover-pinyin">zì</span>
+              </div>
+              <div class="popover-foot" id="popover-foot">点击其他文字继续阅读</div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="main-footer"><span>字间 / 让阅读多一层声音</span><span class="footer-dot"></span><span id="footer-status">准备就绪</span></footer>
+      </main>
+    </div>
+
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
