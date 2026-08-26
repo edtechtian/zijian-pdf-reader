@@ -5,6 +5,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs
 const state = {
   pdf: null,
   fileName: "",
+  mode: null,
+  text: "",
+  textFontSize: 26,
   scale: 1,
   baseScale: 1,
   pageViews: [],
@@ -31,6 +34,13 @@ const pageInput = $("page-input");
 const pageCount = $("page-count");
 const zoomValue = $("zoom-value");
 const popover = $("pinyin-popover");
+const pdfToolbar = $("pdf-toolbar");
+const textToolbar = $("text-toolbar");
+const quickTextInput = $("quick-text-input");
+const quickTextStart = $("quick-text-start");
+const textDialog = $("text-dialog");
+const dialogTextInput = $("dialog-text-input");
+const dialogTextStart = $("dialog-text-start");
 
 if (window.lucide) window.lucide.createIcons();
 
@@ -55,6 +65,18 @@ function setFileState(label, type = "idle") {
   element.dataset.state = type;
 }
 
+function isHan(char) {
+  return /\p{Script=Han}/u.test(char);
+}
+
+function countCharacters(value) {
+  return Array.from(value).filter((char) => !/\s/u.test(char)).length;
+}
+
+function countHanCharacters(value) {
+  return Array.from(value).filter(isHan).length;
+}
+
 async function loadPinyin() {
   if (state.pinyin) return state.pinyin;
   try {
@@ -72,7 +94,7 @@ const FALLBACK_PINYIN = {
 };
 
 function formatPinyin(char) {
-  if (!/[\u3400-\u9fff]/.test(char)) return char === " " ? "空格" : "非汉字";
+  if (!isHan(char)) return char === " " ? "空格" : "非汉字";
   if (!state.pinyin) return FALLBACK_PINYIN[char] || "加载中";
   try {
     const result = state.pinyin(char, { toneType: "symbol", type: "array" });
@@ -93,12 +115,29 @@ function updateDocumentCard(file) {
   const card = $("document-card");
   const isEmpty = !file;
   card.classList.toggle("is-empty", isEmpty);
-  $("document-name").textContent = file ? file.name : "等待上传 PDF";
+  $("document-name").textContent = file ? file.name : "等待开始阅读";
   $("document-meta").textContent = file
     ? state.pdf?.numPages ? `${bytesToSize(file.size)} · ${state.pdf.numPages} 页` : `${bytesToSize(file.size)} · 正在读取…`
-    : "支持中文、英文混排";
+    : "支持 PDF 或粘贴文本";
   setFileState(file ? "已打开" : "未打开", file ? "ready" : "idle");
   $("clear-document").hidden = isEmpty;
+}
+
+function updateTextDocumentCard() {
+  const count = countCharacters(state.text);
+  $("document-card").classList.remove("is-empty");
+  $("document-name").textContent = "粘贴的中文文本";
+  $("document-meta").textContent = `${count} 字 · 可随时编辑`;
+  setFileState("已打开", "ready");
+  $("clear-document").hidden = false;
+}
+
+function setReaderMode(mode) {
+  state.mode = mode;
+  pdfToolbar.hidden = mode !== "pdf";
+  textToolbar.hidden = mode !== "text";
+  readerStage.classList.toggle("is-text-reader", mode === "text");
+  if (mode === "text") readerStatus.hidden = true;
 }
 
 function getFitScale(firstPage) {
@@ -143,6 +182,8 @@ async function openFile(file) {
     return;
   }
   await disposeCurrentPdf();
+  setReaderMode("pdf");
+  state.text = "";
   state.fileName = file.name;
   updateDocumentCard(file);
   setFileState("读取中", "loading");
@@ -154,6 +195,7 @@ async function openFile(file) {
   state.pageViews = [];
   state.selectedSpan = null;
   hidePopover();
+  $("view-title").textContent = file.name;
   try {
     const buffer = await readFileWithProgress(file);
     setProgress(70, "正在解析 PDF…", file.name);
@@ -182,6 +224,78 @@ async function openFile(file) {
     footerStatus.textContent = "打开失败 · 请重新选择 PDF";
     alert("这个 PDF 无法读取，请确认文件没有损坏或加密。");
   }
+}
+
+function renderText() {
+  const sheet = document.createElement("article");
+  sheet.className = "text-sheet";
+  sheet.style.setProperty("--text-font-size", `${state.textFontSize}px`);
+
+  const content = document.createElement("div");
+  content.className = "text-reading-content";
+  content.setAttribute("aria-label", "可点击查看拼音的中文文本");
+  const fragment = document.createDocumentFragment();
+
+  for (const char of Array.from(state.text.replace(/\r\n?/g, "\n"))) {
+    if (char === "\n") {
+      fragment.append(document.createElement("br"));
+      continue;
+    }
+    const span = document.createElement("span");
+    span.className = "text-char";
+    span.dataset.char = char;
+    span.textContent = char;
+    fragment.append(span);
+  }
+
+  content.append(fragment);
+  sheet.append(content);
+  pages.replaceChildren(sheet);
+  $("text-size-value").textContent = `${state.textFontSize}px`;
+}
+
+async function startTextReading(value) {
+  const text = value.trim();
+  if (!text) return;
+
+  await disposeCurrentPdf();
+  state.fileName = "";
+  state.text = text;
+  state.pageViews = [];
+  state.selectedSpan = null;
+  fileInput.value = "";
+  hidePopover();
+  setReaderMode("text");
+  emptyState.hidden = true;
+  reader.hidden = false;
+  renderText();
+  updateTextDocumentCard();
+
+  const hanCount = countHanCharacters(text);
+  $("text-reader-count").textContent = `${hanCount} 个汉字`;
+  $("view-title").textContent = "文本阅读";
+  footerStatus.textContent = `${hanCount} 个汉字 · 点击文字查看拼音`;
+  readerStage.scrollTo({ top: 0, left: 0, behavior: "auto" });
+}
+
+function updateTextInputState(input, countElement, button) {
+  const count = countCharacters(input.value);
+  countElement.textContent = `${count} 字`;
+  button.disabled = count === 0;
+}
+
+function openTextDialog() {
+  dialogTextInput.value = state.mode === "text" ? state.text : quickTextInput.value;
+  updateTextInputState(dialogTextInput, $("dialog-text-count"), dialogTextStart);
+  textDialog.showModal();
+  window.requestAnimationFrame(() => dialogTextInput.focus());
+}
+
+function changeTextSize(delta) {
+  state.textFontSize = Math.min(40, Math.max(18, state.textFontSize + delta));
+  const sheet = pages.querySelector(".text-sheet");
+  if (sheet) sheet.style.setProperty("--text-font-size", `${state.textFontSize}px`);
+  $("text-size-value").textContent = `${state.textFontSize}px`;
 }
 
 async function renderAllPages() {
@@ -301,7 +415,7 @@ function showPopover(span) {
   const char = span.dataset.char;
   $("popover-char").textContent = char === " " ? "·" : char;
   $("popover-pinyin").textContent = formatPinyin(char);
-  $("popover-foot").textContent = /[\u3400-\u9fff]/.test(char) ? "点击其他文字继续阅读" : "这是标点或拉丁字符";
+  $("popover-foot").textContent = isHan(char) ? "点击其他文字继续阅读" : "这是标点或拉丁字符";
   popover.hidden = false;
   const stageRect = readerStage.getBoundingClientRect();
   const rect = span.getBoundingClientRect();
@@ -331,14 +445,35 @@ dropzone.addEventListener("drop", (event) => { event.preventDefault(); dropzone.
 $("clear-document").addEventListener("click", () => {
   void disposeCurrentPdf();
   fileInput.value = "";
+  state.mode = null;
+  state.text = "";
+  state.fileName = "";
+  state.pageViews = [];
   pages.replaceChildren();
   updateDocumentCard(null);
   hidePopover();
+  readerStatus.hidden = true;
   emptyState.hidden = false;
   reader.hidden = true;
   footerStatus.textContent = "准备就绪";
   $("view-title").textContent = "你的中文阅读桌面";
 });
+quickTextInput.addEventListener("input", () => updateTextInputState(quickTextInput, $("quick-text-count"), quickTextStart));
+quickTextStart.addEventListener("click", () => { void startTextReading(quickTextInput.value); });
+$("open-text-dialog").addEventListener("click", openTextDialog);
+$("edit-text").addEventListener("click", openTextDialog);
+$("close-text-dialog").addEventListener("click", () => textDialog.close());
+dialogTextInput.addEventListener("input", () => updateTextInputState(dialogTextInput, $("dialog-text-count"), dialogTextStart));
+$("text-dialog-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!dialogTextInput.value.trim()) return;
+  await startTextReading(dialogTextInput.value);
+  quickTextInput.value = dialogTextInput.value;
+  updateTextInputState(quickTextInput, $("quick-text-count"), quickTextStart);
+  textDialog.close();
+});
+$("text-size-down").addEventListener("click", () => changeTextSize(-2));
+$("text-size-up").addEventListener("click", () => changeTextSize(2));
 $("prev-page").addEventListener("click", () => scrollToPage(Math.max(1, (Number(pageInput.value) || 1) - 1)));
 $("next-page").addEventListener("click", () => scrollToPage(Math.min(state.pdf?.numPages || 1, (Number(pageInput.value) || 1) + 1)));
 pageInput.addEventListener("change", () => scrollToPage(Math.min(state.pdf?.numPages || 1, Math.max(1, Number(pageInput.value) || 1))));
@@ -354,11 +489,13 @@ $("fit-width").addEventListener("click", async () => {
   scrollToPage(currentPage, false);
 });
 readerStage.addEventListener("click", (event) => {
-  const span = event.target.closest(".char-span");
+  const span = event.target.closest(".char-span, .text-char");
   if (span) showPopover(span);
   else if (!event.target.closest(".pinyin-popover")) hidePopover();
 });
-readerStage.addEventListener("scroll", () => { updatePageFromScroll(); }, { passive: true });
+readerStage.addEventListener("scroll", () => {
+  if (state.mode === "pdf") updatePageFromScroll();
+}, { passive: true });
 $("theme-toggle").addEventListener("click", () => {
   readerStage.classList.toggle("is-warm");
   const icon = $("theme-toggle").querySelector("svg");
@@ -366,7 +503,7 @@ $("theme-toggle").addEventListener("click", () => {
   if (window.lucide) window.lucide.createIcons();
 });
 window.addEventListener("resize", () => {
-  if (!state.pdf || state.isRendering) return;
+  if (state.mode !== "pdf" || !state.pdf || state.isRendering) return;
   clearTimeout(window.__resizeTimer);
   window.__resizeTimer = setTimeout(async () => {
     const firstPage = await state.pdf.getPage(1);

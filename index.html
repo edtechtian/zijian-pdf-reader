@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>字间 · 中文 PDF 阅读器</title>
-    <meta name="description" content="上传 PDF，点击任意文字查看拼音。" />
+    <title>字间 · 中文阅读器</title>
+    <meta name="description" content="上传 PDF 或粘贴中文，点击任意文字查看拼音。" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -25,14 +25,14 @@
 
         <section class="sidebar-section">
           <div class="section-label-row">
-            <span class="section-label">当前文档</span>
+            <span class="section-label">当前内容</span>
             <span class="file-state" id="file-state">未打开</span>
           </div>
           <div class="document-card is-empty" id="document-card">
             <div class="document-icon"><i data-lucide="file-text"></i></div>
             <div class="document-copy">
-              <strong id="document-name">等待上传 PDF</strong>
-              <span id="document-meta">支持中文、英文混排</span>
+              <strong id="document-name">等待开始阅读</strong>
+              <span id="document-meta">支持 PDF 或粘贴文本</span>
             </div>
             <button class="icon-button subtle" id="clear-document" aria-label="关闭当前文档" title="关闭当前文档" hidden>
               <i data-lucide="x"></i>
@@ -44,13 +44,13 @@
           <div class="help-icon"><i data-lucide="mouse-pointer-2"></i></div>
           <div>
             <p class="help-title">点字看拼音</p>
-            <p class="help-copy">打开 PDF 后，点击文档中的任意字，注音会出现在光标附近。</p>
+            <p class="help-copy">打开 PDF 或粘贴中文后，点击任意字，注音会出现在光标附近。</p>
           </div>
         </section>
 
         <div class="sidebar-bottom">
           <div class="privacy-note"><i data-lucide="shield-check"></i><span>文件仅在浏览器本地处理</span></div>
-          <span class="version">v1.0</span>
+          <span class="version">v1.1</span>
         </div>
       </aside>
 
@@ -61,6 +61,10 @@
             <h1 id="view-title">你的中文阅读桌面</h1>
           </div>
           <div class="topbar-actions">
+            <button class="secondary-button" id="open-text-dialog" type="button" aria-label="粘贴文本" title="粘贴文本">
+              <i data-lucide="clipboard-paste"></i>
+              <span>粘贴文本</span>
+            </button>
             <label class="upload-button primary-button" for="file-input">
               <i data-lucide="upload"></i>
               <span>打开 PDF</span>
@@ -74,16 +78,32 @@
           <div class="empty-intro">
             <span class="eyebrow">A QUIET PLACE TO READ</span>
             <h2>让每一个字<br /><em>都读得更明白。</em></h2>
-            <p>上传一份中文 PDF，点一下字，就能看到拼音。适合课文、绘本、资料和双语读物。</p>
+            <p>上传一份中文 PDF，或直接粘贴中文。点一下字，就能看到拼音。</p>
           </div>
-          <label class="dropzone" id="dropzone" for="file-input">
-            <div class="dropzone-orbit"><i data-lucide="file-up"></i></div>
-            <div class="dropzone-copy">
-              <strong>拖入 PDF 文件</strong>
-              <span>或点击这里从电脑选择</span>
-            </div>
-            <span class="dropzone-format">PDF · 本地读取 · 大小不限</span>
-          </label>
+          <div class="start-options">
+            <label class="dropzone" id="dropzone" for="file-input">
+              <div class="dropzone-orbit"><i data-lucide="file-up"></i></div>
+              <div class="dropzone-copy">
+                <strong>拖入 PDF 文件</strong>
+                <span>或点击这里从电脑选择</span>
+              </div>
+              <span class="dropzone-format">PDF · 本地读取 · 大小不限</span>
+            </label>
+            <section class="text-paste-panel" aria-labelledby="text-paste-title">
+              <div class="text-paste-heading">
+                <div>
+                  <strong id="text-paste-title">粘贴中文文本</strong>
+                  <span>课文、故事或任意中文内容</span>
+                </div>
+                <span class="text-count" id="quick-text-count">0 字</span>
+              </div>
+              <textarea id="quick-text-input" placeholder="把中文粘贴到这里……" aria-label="要阅读的中文文本"></textarea>
+              <button class="primary-button text-start-button" id="quick-text-start" type="button" disabled>
+                <i data-lucide="book-open"></i>
+                <span>开始阅读</span>
+              </button>
+            </section>
+          </div>
           <div class="feature-row">
             <div class="feature-item"><span class="feature-number">01</span><span>端侧解析<br /><b>不上传文件</b></span></div>
             <div class="feature-item"><span class="feature-number">02</span><span>字符级文字层<br /><b>点哪里都能查</b></span></div>
@@ -92,7 +112,7 @@
         </section>
 
         <section class="reader" id="reader" hidden>
-          <div class="reader-toolbar">
+          <div class="reader-toolbar" id="pdf-toolbar">
             <div class="reader-toolbar-left">
               <button class="toolbar-control" id="prev-page" aria-label="上一页" title="上一页"><i data-lucide="chevron-left"></i></button>
               <div class="page-indicator"><input id="page-input" type="number" min="1" value="1" aria-label="当前页码" /><span>/</span><span id="page-count">0</span></div>
@@ -104,6 +124,18 @@
               <button class="toolbar-control" id="zoom-out" aria-label="缩小" title="缩小"><i data-lucide="minus"></i></button>
               <span class="zoom-value" id="zoom-value">100%</span>
               <button class="toolbar-control" id="zoom-in" aria-label="放大" title="放大"><i data-lucide="plus"></i></button>
+            </div>
+          </div>
+          <div class="reader-toolbar text-reader-toolbar" id="text-toolbar" hidden>
+            <div class="reader-toolbar-left">
+              <button class="text-control" id="edit-text" type="button" aria-label="编辑文本" title="编辑文本"><i data-lucide="pencil"></i><span>编辑文本</span></button>
+              <span class="toolbar-divider"></span>
+              <span class="text-reader-count" id="text-reader-count">0 个汉字</span>
+            </div>
+            <div class="reader-toolbar-right">
+              <button class="toolbar-control" id="text-size-down" aria-label="减小文字" title="减小文字"><i data-lucide="minus"></i></button>
+              <span class="zoom-value" id="text-size-value">26px</span>
+              <button class="toolbar-control" id="text-size-up" aria-label="放大文字" title="放大文字"><i data-lucide="plus"></i></button>
             </div>
           </div>
           <div class="reader-stage" id="reader-stage">
@@ -138,6 +170,26 @@
         <footer class="main-footer"><span>字间 / 让阅读多一层声音</span><span class="footer-dot"></span><span id="footer-status">准备就绪</span></footer>
       </main>
     </div>
+
+    <dialog class="text-dialog" id="text-dialog">
+      <form class="text-dialog-form" id="text-dialog-form">
+        <div class="dialog-heading">
+          <div>
+            <span class="eyebrow">PASTE / READ</span>
+            <h2>粘贴中文文本</h2>
+          </div>
+          <button class="icon-button dialog-close" id="close-text-dialog" type="button" aria-label="关闭" title="关闭"><i data-lucide="x"></i></button>
+        </div>
+        <textarea id="dialog-text-input" placeholder="把课文、故事或其他中文内容粘贴到这里……" aria-label="要阅读的中文文本"></textarea>
+        <div class="dialog-actions">
+          <span class="text-count" id="dialog-text-count">0 字</span>
+          <button class="primary-button" id="dialog-text-start" type="submit" disabled>
+            <i data-lucide="book-open"></i>
+            <span>开始阅读</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
 
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
     <script type="module" src="./app.js"></script>
